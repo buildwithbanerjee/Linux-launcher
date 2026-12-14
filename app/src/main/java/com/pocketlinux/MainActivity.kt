@@ -121,11 +121,12 @@ class MainActivity : AppCompatActivity() {
             binding.touchpad.emitButtonClick(MouseButton.RIGHT)
         }
         binding.escapeButton.setOnClickListener {
-            Toast.makeText(
-                this,
-                "Escape will be connected to the Linux desktop input bridge.",
-                Toast.LENGTH_SHORT
-            ).show()
+            if (desktopActive) {
+                binding.desktopCanvas.sendKey(0xff1b, true)
+                binding.desktopCanvas.sendKey(0xff1b, false)
+            } else {
+                Toast.makeText(this, "Start the Linux desktop first.", Toast.LENGTH_SHORT).show()
+            }
         }
         binding.filesButton.setOnClickListener {
             packagePicker.launch(DocumentPickerContract.createOpenPackageIntent())
