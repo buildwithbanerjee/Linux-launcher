@@ -10,8 +10,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Installs a minimal ARMHF Linux userspace and an Android-compatible PRoot.
- * The source URLs are pinned and both archives are verified before extraction.
+ * Installs a CI-built, checksum-verified ARMHF desktop userspace and Android PRoot.
+ * Package installation is performed in CI, not on the Android device.
  */
 class LinuxBootstrapper(private val environment: LinuxEnvironment) {
     companion object {
@@ -19,12 +19,12 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
             "https://raw.githubusercontent.com/green-green-avk/build-proot-android/01f83b8841358450c78333d1b33ab30d4943bec4/packages/proot-android-armv7a.tar.gz"
         private const val PROOT_GIT_BLOB_SHA1 =
             "d2fbd7fb494d937f35242c822573ac3db1318850"
-        private const val ALPINE_VERSION = "3.25.0"
         private const val ROOTFS_URL =
-            "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/armhf/alpine-minirootfs-3.25.0-armhf.tar.gz"
-        private const val ROOTFS_SHA256 =
-            "9660d96882b489d5bb748baed1375acc57a24802f73c90315c87cce20470fca3"
-        private const val MIN_FREE_BYTES = 160L * 1024L * 1024L
+            "https://github.com/buildwithbanerjee/Linux-launcher/releases/download/pocketlinux-runtime/pocketlinux-rootfs-armhf.tar.gz"
+        private const val ROOTFS_CHECKSUM_URL =
+            "https://github.com/buildwithbanerjee/Linux-launcher/releases/download/pocketlinux-runtime/pocketlinux-rootfs-armhf.tar.gz.sha256"
+        private const val MIN_FREE_BYTES = 640L * 1024L * 1024L
+        private const val ROOTFS_MAX_BYTES = 256L * 1024L * 1024L
     }
 
     fun install(onProgress: (String) -> Unit = {}) {
@@ -35,13 +35,13 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
 
         val freeBytes = StatFs(environment.baseDirectory.absolutePath).availableBytes
         if (freeBytes < MIN_FREE_BYTES) {
-            throw IOException("PocketLinux needs at least 160 MB of free internal storage.")
+            throw IOException("PocketLinux needs at least 640 MB of free internal storage for the desktop image.")
         }
 
         installProot(onProgress)
         installRootfs(onProgress)
         File(environment.baseDirectory, "INSTALL_COMPLETE").writeText(
-            "PocketLinux runtime\nAlpine $ALPINE_VERSION ARMHF\n"
+            "PocketLinux runtime\nAlpine ARMHF with prebuilt Openbox desktop\n"
         )
         onProgress("Linux environment installed.")
     }
@@ -84,27 +84,46 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
     }
 
     private fun installRootfs(onProgress: (String) -> Unit) {
-        if (environment.isRootfsInstalled()) {
-            onProgress("Alpine ARMHF root filesystem already installed.")
+        if (environment.isRootfsInstalled() && environment.isDesktopRootfs()) {
+            onProgress("Prepared Alpine ARMHF desktop filesystem already installed.")
             return
         }
 
-        val archive = File(environment.downloadsDirectory, "alpine-armhf.tar.gz")
+        val checksumFile = File(environment.downloadsDirectory, "pocketlinux-rootfs.sha256")
+        val archive = File(environment.downloadsDirectory, "pocketlinux-rootfs-armhf.tar.gz")
         val staging = File(environment.baseDirectory, "rootfs.installing")
-        onProgress("Downloading Alpine $ALPINE_VERSION ARMHF base system…")
-        download(ROOTFS_URL, archive, 32L * 1024L * 1024L)
+        onProgress("Downloading desktop image checksum…")
+        download(ROOTFS_CHECKSUM_URL, checksumFile, 4096L)
+        val expected = checksumFile.readText().trim().substringBefore(Regex("\\s+"))
+        if (!expected.matches(Regex("[0-9a-fA-F]{64}"))) {
+            checksumFile.delete()
+            throw IOException("The desktop image checksum manifest is invalid.")
+        }
+
+        onProgress("Downloading prepared Alpine ARMHF desktop image…")
+        download(ROOTFS_URL, archive, ROOTFS_MAX_BYTES)
         val actual = sha256(archive)
-        if (!actual.equals(ROOTFS_SHA256, ignoreCase = true)) {
+        if (!actual.equals(expected, ignoreCase = true)) {
             archive.delete()
-            throw IOException("Alpine root filesystem checksum verification failed.")
+            throw IOException("Desktop image checksum verification failed.")
         }
 
         staging.deleteRecursively()
-        onProgress("Unpacking the lightweight Linux filesystem…")
+        onProgress("Extracting prepared Linux desktop…")
         TarGzExtractor.extract(archive, staging, onProgress)
-        if (!File(staging, "bin/sh").exists() || !File(staging, "bin/busybox").exists()) {
+        val required = listOf(
+            "bin/sh",
+            "bin/busybox",
+            "usr/bin/openbox",
+            "usr/bin/Xvfb",
+            "usr/bin/x11vnc",
+            "usr/bin/xterm",
+            "etc/pocketlinux-desktop"
+        )
+        val missing = required.filterNot { File(staging, it).exists() }
+        if (missing.isNotEmpty()) {
             staging.deleteRecursively()
-            throw IOException("The Alpine archive is missing its shell or BusyBox.")
+            throw IOException("Prepared desktop image is incomplete: ${missing.joinToString()}")
         }
 
         File(staging, "etc/resolv.conf").writeText(
@@ -125,6 +144,7 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
         }
         previous.deleteRecursively()
         archive.delete()
+        checksumFile.delete()
     }
 
     private fun download(url: String, destination: File, maxBytes: Long) {
@@ -132,9 +152,9 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
         temporary.delete()
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
-            readTimeout = 30_000
+            readTimeout = 60_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "PocketLinux/0.1.0")
+            setRequestProperty("User-Agent", "PocketLinux/0.2.0")
         }
         try {
             connection.connect()
@@ -156,8 +176,8 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
                     output.fd.sync()
                 }
             }
-            if (temporary.length() == 0L) throw IOException("The downloaded archive is empty.")
-            if (!temporary.renameTo(destination)) throw IOException("Could not save downloaded archive.")
+            if (temporary.length() == 0L) throw IOException("The downloaded file is empty.")
+            if (!temporary.renameTo(destination)) throw IOException("Could not save downloaded file.")
         } catch (error: Exception) {
             temporary.delete()
             throw error
