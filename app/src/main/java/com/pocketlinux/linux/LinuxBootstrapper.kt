@@ -94,7 +94,7 @@ class LinuxBootstrapper(private val environment: LinuxEnvironment) {
         val staging = File(environment.baseDirectory, "rootfs.installing")
         onProgress("Downloading desktop image checksum…")
         download(ROOTFS_CHECKSUM_URL, checksumFile, 4096L)
-        val expected = checksumFile.readText().trim().substringBefore(Regex("\\s+"))
+        val expected = checksumFile.readText().trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         if (!expected.matches(Regex("[0-9a-fA-F]{64}"))) {
             checksumFile.delete()
             throw IOException("The desktop image checksum manifest is invalid.")
