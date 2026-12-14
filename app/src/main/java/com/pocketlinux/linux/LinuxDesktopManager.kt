@@ -27,7 +27,7 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
         val runner = LinuxCommandRunner(environment)
         onProgress("Refreshing Alpine package indexes…")
         val result = runner.execute(
-            "mkdir -p /tmp /mnt/pocketlinux-apk-cache && " +
+            "(/bin/busybox mkdir -p /tmp /mnt/pocketlinux-apk-cache) && " +
                 "printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\n" +
                 "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\n' > /etc/apk/repositories && " +
                 "apk --cache-dir /mnt/pocketlinux-apk-cache update && " +
