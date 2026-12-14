@@ -17,7 +17,7 @@ import java.util.zip.GZIPInputStream
  */
 object TarGzExtractor {
     private const val MAX_ENTRIES = 100_000
-    private const val MAX_EXPANDED_BYTES = 512L * 1024L * 1024L
+    private const val MAX_EXPANDED_BYTES = 1024L * 1024L * 1024L
 
     fun extract(
         archive: File,
