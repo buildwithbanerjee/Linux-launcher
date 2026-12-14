@@ -16,6 +16,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -45,13 +46,29 @@ jobs:
           echo "Build: ${GITHUB_SHA}" > site/downloads/BUILD.txt
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Remove stale Pages artifacts from reruns
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId
+            });
+            for (const artifact of artifacts.data.artifacts) {
+              if (artifact.name === "github-pages") {
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: artifact.id
+                });
+              }
+            }
       - name: Upload website and APK
         uses: actions/upload-pages-artifact@v4
         with:
-          name: pocketlinux-pages-${{ github.run_id }}
+          name: github-pages
           path: site
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: pocketlinux-pages-${{ github.run_id }}
