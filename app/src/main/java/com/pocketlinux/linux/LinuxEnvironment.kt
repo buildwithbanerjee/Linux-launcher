@@ -21,5 +21,12 @@ class LinuxEnvironment(context: Context) {
         File(rootfsDirectory, "bin/sh").exists() &&
         File(rootfsDirectory, "bin/busybox").exists()
 
+    fun isDesktopRootfs(): Boolean =
+        File(rootfsDirectory, "etc/pocketlinux-desktop").isFile &&
+        File(rootfsDirectory, "usr/bin/openbox").exists() &&
+        File(rootfsDirectory, "usr/bin/Xvfb").exists() &&
+        File(rootfsDirectory, "usr/bin/x11vnc").exists() &&
+        File(rootfsDirectory, "usr/bin/xterm").exists()
+
     fun isInstalled(): Boolean = isRuntimeInstalled() && isRootfsInstalled()
 }
