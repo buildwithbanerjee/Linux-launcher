@@ -11,7 +11,10 @@ data class LinuxCommandResult(
 )
 
 /** Executes commands inside the installed ARMHF userspace through PRoot. */
-class LinuxCommandRunner(private val environment: LinuxEnvironment) {
+class LinuxCommandRunner(
+    private val environment: LinuxEnvironment,
+    private val externalStorageDirectory: File? = null
+) {
     fun execute(command: String): LinuxCommandResult {
         if (!environment.isInstalled()) {
             throw IOException("Install the Linux environment before running commands.")
@@ -28,6 +31,9 @@ class LinuxCommandRunner(private val environment: LinuxEnvironment) {
             "-w", "/root",
             "/bin/sh", "-c", command
         )
+        externalStorageDirectory?.takeIf { it.isDirectory }?.let {
+            args.addAll(listOf("-b", it.absolutePath + ":/mnt/shared"))
+        }
         val process = ProcessBuilder(args)
             .directory(environment.baseDirectory)
             .redirectErrorStream(true)
