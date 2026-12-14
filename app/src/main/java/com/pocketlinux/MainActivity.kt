@@ -54,10 +54,10 @@ class MainActivity : AppCompatActivity() {
                         val compatibility = imported.compatibility
                         val message = buildString {
                             append("Imported ${imported.displayName} (%.1f MB).".format(sizeMb))
-                            append("\\nStored in PocketLinux.")
+                            append("\nStored in PocketLinux.")
                             if (compatibility != null) {
-                                append("\\nArchitecture: ${compatibility.architecture ?: "unknown"}.")
-                                append("\\n${compatibility.explanation}")
+                                append("\nArchitecture: ${compatibility.architecture ?: "unknown"}.")
+                                append("\n${compatibility.explanation}")
                             }
                         }
                         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
