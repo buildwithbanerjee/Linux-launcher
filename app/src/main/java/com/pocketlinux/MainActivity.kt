@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
                         val sizeMb = imported.sizeBytes / (1024f * 1024f)
                         Toast.makeText(
                             this,
-                            "Imported \${imported.displayName} (%.1f MB). It is stored in PocketLinux.".format(sizeMb),
+                            "Imported ${imported.displayName} (%.1f MB). It is stored in PocketLinux.".format(sizeMb),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -154,13 +154,13 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     binding.runCommandButton.isEnabled = true
                     if (result.output.isNotBlank()) binding.terminalOutput.append(result.output)
-                    binding.terminalOutput.append("[exit \${result.exitCode}]\n")
+                    binding.terminalOutput.append("[exit ${result.exitCode}]\n")
                     binding.terminalScroll.post { binding.terminalScroll.fullScroll(View.FOCUS_DOWN) }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
                     binding.runCommandButton.isEnabled = true
-                    binding.terminalOutput.append("\${error.message ?: "Command failed"}\n")
+                    binding.terminalOutput.append("${error.message ?: "Command failed"}\n")
                     binding.terminalScroll.post { binding.terminalScroll.fullScroll(View.FOCUS_DOWN) }
                 }
             }
