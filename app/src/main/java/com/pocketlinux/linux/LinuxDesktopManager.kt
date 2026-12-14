@@ -26,13 +26,20 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
         val runner = LinuxCommandRunner(environment)
         onProgress("Refreshing Alpine package indexes…")
         val result = runner.execute(
-            "(/bin/busybox mkdir -p /tmp /var/cache/apk) && " +
-                "printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\n" +
-                "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\n' > /etc/apk/repositories && " +
+            // Alpine minirootfs can lack the CA bundle and OpenSSL certificate
+            // lookup path. Bootstrap signed APK packages over HTTP first, then
+            // restore HTTPS after installing the trusted CA bundle.
+            "printf 'http://dl-cdn.alpinelinux.org/alpine/v3.25/main\\n" +
+                "http://dl-cdn.alpinelinux.org/alpine/v3.25/community\\n' > /etc/apk/repositories && " +
                 "apk update && " +
-                "apk add --no-cache " +
-                "openbox xvfb x11vnc xterm bash curl"
-        )
+                "apk add --no-cache ca-certificates ca-certificates-bundle && " +
+                "/bin/busybox mkdir -p /usr/lib/ssl && " +
+                "/bin/busybox ln -sfn /etc/ssl/certs /usr/lib/ssl/certs && " +
+                "(update-ca-certificates >/dev/null 2>&1 || true) && " +
+                "printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\\n" +
+                "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\\n' > /etc/apk/repositories && " +
+                "apk update && " +
+                "apk add --no-cache openbox xvfb x11vnc xterm bash curl"
         if (result.exitCode != 0) {
             throw IOException(
                 "Desktop components could not be installed. " +
