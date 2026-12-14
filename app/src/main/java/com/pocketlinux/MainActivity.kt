@@ -4,22 +4,52 @@ import android.content.Context
 import android.os.Bundle
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import com.pocketlinux.databinding.ActivityMainBinding
 import com.pocketlinux.linux.LinuxEnvironment
 import com.pocketlinux.storage.DocumentPickerContract
+import com.pocketlinux.storage.PackageImporter
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var linuxEnvironment: LinuxEnvironment
+    private val importExecutor = Executors.newSingleThreadExecutor()
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
             val uri = result.data?.data ?: return@registerForActivityResult
-            Toast.makeText(this, "Selected package: $uri", Toast.LENGTH_LONG).show()
+            binding.filesButton.isEnabled = false
+            Toast.makeText(this, "Importing Linux package…", Toast.LENGTH_SHORT).show()
+            importExecutor.execute {
+                try {
+                    val imported = PackageImporter(
+                        contentResolver,
+                        linuxEnvironment.downloadsDirectory
+                    ).import(uri)
+                    runOnUiThread {
+                        binding.filesButton.isEnabled = true
+                        val sizeMb = imported.sizeBytes / (1024f * 1024f)
+                        Toast.makeText(
+                            this,
+                            "Imported ${imported.displayName} (%.1f MB). Package execution is not enabled yet.".format(sizeMb),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        binding.filesButton.isEnabled = true
+                        Toast.makeText(
+                            this,
+                            error.message ?: "Could not import package",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
         }
     }
 
@@ -34,10 +64,18 @@ class MainActivity : AppCompatActivity() {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
         }
-        binding.leftClickButton.setOnClickListener { binding.touchpad.emitButtonClick(MouseButton.LEFT) }
-        binding.rightClickButton.setOnClickListener { binding.touchpad.emitButtonClick(MouseButton.RIGHT) }
+        binding.leftClickButton.setOnClickListener {
+            binding.touchpad.emitButtonClick(MouseButton.LEFT)
+        }
+        binding.rightClickButton.setOnClickListener {
+            binding.touchpad.emitButtonClick(MouseButton.RIGHT)
+        }
         binding.escapeButton.setOnClickListener {
-            Toast.makeText(this, "Linux input bridge is planned for the desktop milestone.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                "Escape key will be connected to the Linux input bridge.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
         binding.filesButton.setOnClickListener {
             packagePicker.launch(DocumentPickerContract.createOpenPackageIntent())
@@ -46,9 +84,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderEngineState() {
         val installed = linuxEnvironment.isInstalled()
-        binding.engineStatus.text = if (installed) "ENGINE • ROOTFS FOUND" else "ENGINE • NOT INSTALLED"
-        binding.desktopStatus.text = if (installed)
-            "Linux root filesystem detected.&#10;Desktop integration is next."
-        else "Desktop surface ready&#10;Linux engine is not installed yet."
+        binding.engineStatus.text =
+            if (installed) "ENGINE • ROOTFS FOUND" else "ENGINE • NOT INSTALLED"
+        binding.desktopStatus.text = if (installed) {
+            "Linux root filesystem detected.\\nDesktop integration is next."
+        } else {
+            "Desktop surface ready\\nLinux engine is not installed yet."
+        }
+    }
+
+    override fun onDestroy() {
+        importExecutor.shutdownNow()
+        super.onDestroy()
     }
 }
