@@ -90,7 +90,7 @@ class VncCanvasView @JvmOverloads constructor(
 
         // 32-bit little-endian true-colour pixels, RGB shifts 16/8/0.
         val pixelFormat = byteArrayOf(
-            0, 0, 0, 0, 32, 24, 0, 1,
+            32, 24, 0, 1,
             0, -1, 0, -1, 0, -1,
             16, 8, 0, 0, 0, 0
         )
@@ -191,6 +191,19 @@ class VncCanvasView @JvmOverloads constructor(
         val bit = when (button) { 1 -> 1; 2 -> 2; else -> 4 }
         pointerMask = if (pressed) pointerMask or bit else pointerMask and bit.inv()
         sendPointer(pointerPosition.first, pointerPosition.second, pointerMask)
+    }
+
+    fun sendKey(keysym: Int, pressed: Boolean) {
+        synchronized(writeLock) {
+            try {
+                val out = output ?: return
+                out.writeByte(4)
+                out.writeByte(if (pressed) 1 else 0)
+                out.writeShort(0)
+                out.writeInt(keysym)
+                out.flush()
+            } catch (_: Exception) {}
+        }
     }
 
     private fun sendPointer(x: Int, y: Int, mask: Int) {
