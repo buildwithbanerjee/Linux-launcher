@@ -128,7 +128,7 @@ object TarGzExtractor {
 
     private fun removeExistingPath(file: File) {
         try {
-            Os.unlink(file.absolutePath)
+            Os.remove(file.absolutePath)
         } catch (_: Exception) {
             if (file.exists() && !file.delete()) {
                 throw IOException("Could not replace existing path: ${file.path}")
