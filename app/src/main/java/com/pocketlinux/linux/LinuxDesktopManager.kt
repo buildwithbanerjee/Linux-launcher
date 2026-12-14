@@ -63,7 +63,8 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
             "-b", environment.apkCacheDirectory.absolutePath + ":/mnt/pocketlinux-apk-cache",
             "-w", "/root",
             "/bin/sh", "-c",
-            "export HOME=/root TMPDIR=/tmp DISPLAY=:1; " +
+            "/bin/busybox --install -s /bin >/dev/null 2>&1 || true; " +
+                "export HOME=/root TMPDIR=/tmp DISPLAY=:1; " +
                 "Xvfb :1 -screen 0 800x600x24 -ac >/tmp/pocketlinux-xvfb.log 2>&1 & " +
                 "sleep 2; openbox >/tmp/pocketlinux-openbox.log 2>&1 & " +
                 "sleep 1; xterm -geometry 90x28+20+20 >/tmp/pocketlinux-xterm.log 2>&1 & " +
