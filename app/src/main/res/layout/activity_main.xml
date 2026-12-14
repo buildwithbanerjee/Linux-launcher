@@ -32,6 +32,14 @@
                     android:layout_height="48dp" android:layout_marginStart="6dp"
                     android:text="RUN" android:textSize="11sp" />
             </LinearLayout>
+            <Button android:id="@+id/installDesktopButton" android:layout_width="match_parent"
+                android:layout_height="46dp" android:layout_marginTop="8dp"
+                android:text="INSTALL LIGHTWEIGHT DESKTOP" android:textSize="11sp"
+                android:visibility="gone" />
+            <Button android:id="@+id/startDesktopButton" android:layout_width="match_parent"
+                android:layout_height="46dp" android:layout_marginTop="6dp"
+                android:text="START LINUX DESKTOP" android:textSize="11sp"
+                android:visibility="gone" />
             <ScrollView android:id="@+id/terminalScroll" android:layout_width="match_parent"
                 android:layout_height="0dp" android:layout_weight="1"
                 android:layout_marginTop="10dp" android:background="#080B12"
@@ -41,6 +49,10 @@
                     android:textSize="12sp" android:fontFamily="monospace"
                     android:text="PocketLinux terminal ready." />
             </ScrollView>
+            <com.pocketlinux.desktop.VncCanvasView
+                android:id="@+id/desktopCanvas" android:layout_width="match_parent"
+                android:layout_height="0dp" android:layout_weight="1"
+                android:layout_marginTop="10dp" android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
     <LinearLayout android:id="@+id/utilityBar" android:layout_width="match_parent"
