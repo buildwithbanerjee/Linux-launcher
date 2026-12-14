@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<meta name="description" content="PocketLinux: a rootless Linux workstation for Android. Download the latest APK.">
+<title>PocketLinux — Linux in your pocket</title>
+<style>
+:root{color-scheme:dark;--bg:#090b12;--line:#283247;--muted:#9aa6bd;--violet:#a78bfa;--cyan:#67e8f9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#30215b 0,transparent 42%),var(--bg);color:#f4f5fb;font:16px/1.6 Inter,system-ui,sans-serif}
+main{width:min(1040px,calc(100% - 36px));margin:auto}.nav{display:flex;justify-content:space-between;align-items:center;padding:25px 0;color:var(--muted);font-size:14px}.brand{color:white;font-weight:800;letter-spacing:.08em}.brand span{color:var(--violet)}
+.hero{padding:78px 0 55px;text-align:center}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.2em;font-weight:700}.hero h1{font-size:clamp(42px,8vw,76px);line-height:1.02;letter-spacing:-.055em;margin:18px 0}.hero h1 span{background:linear-gradient(90deg,#c4b5fd,#67e8f9);background-clip:text;color:transparent}.hero p{max-width:650px;margin:0 auto;color:var(--muted);font-size:18px}
+.actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:30px 0}.btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border-radius:12px;text-decoration:none;font-weight:750;border:1px solid var(--line);color:#f7f7fb;background:#171e30}.primary{background:linear-gradient(110deg,#7c3aed,#4f46e5);border:0}.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+.device{margin:30px auto 0;max-width:720px;border:1px solid #41415f;border-radius:22px;padding:12px;background:#151a29;box-shadow:0 30px 100px #0008}.screen{min-height:210px;border-radius:14px;background:linear-gradient(135deg,#171d32,#0c1020);display:grid;place-items:center;text-align:center}.screen strong{font-size:24px;color:#c4b5fd}.screen small{display:block;color:var(--muted);margin-top:8px}.bar{height:34px;margin:8px 0;background:#252c40;border-radius:8px}.pad{height:65px;border-radius:12px;background:#20283a;border:1px solid #39445d;display:grid;place-items:center;color:#aab5ca;font-size:11px;letter-spacing:.15em}
+section{padding:38px 0}.section-title{font-size:25px;letter-spacing:-.03em}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.card{background:linear-gradient(145deg,#151c2c,#101522);border:1px solid var(--line);border-radius:16px;padding:20px}.card h3{margin:0 0 7px}.card p{margin:0;color:var(--muted);font-size:14px}.status{color:var(--muted);font-size:14px;margin-top:14px}footer{padding:35px 0 55px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+</style>
+</head>
+<body><main>
+<nav class="nav"><div class="brand">POCKET<span>LINUX</span></div><a href="https://github.com/buildwithbanerjee/Linux-launcher" style="color:inherit">GitHub ↗</a></nav>
+<header class="hero">
+<div class="eyebrow">A ROOTLESS LINUX WORKSTATION FOR ANDROID</div>
+<h1>Linux, in your<br><span>pocket.</span></h1>
+<p>A touch-first Linux desktop concept built for Android devices, beginning with 32-bit ARM phones like the Redmi 9A.</p>
+<div class="actions"><a id="download" class="btn primary" href="#" aria-disabled="true">Checking latest APK…</a><a class="btn" href="https://github.com/buildwithbanerjee/Linux-launcher">View source ↗</a></div>
+<div id="releaseStatus" class="status" aria-live="polite">Looking for the latest public build…</div>
+<div class="device"><div class="screen"><div><strong>POCKETLINUX</strong><small>Linux desktop workspace</small></div></div><div class="bar"></div><div class="pad">TOUCHPAD • POINTER CONTROL</div></div>
+</header>
+<section><h2 class="section-title">A small computer, shaped around touch.</h2><div class="grid">
+<article class="card"><h3>🖥 Desktop surface</h3><p>A dedicated Linux desktop area, designed to fit above the touch controls.</p></article>
+<article class="card"><h3>⌨️ Input controls</h3><p>Keyboard, pointer buttons and a laptop-style touchpad built into one interface.</p></article>
+<article class="card"><h3>📦 Linux packages</h3><p>Planned support for compatible ARM32 Debian packages and AppImages.</p></article>
+</div></section>
+<section><h2 class="section-title">Development status</h2><div class="grid">
+<article class="card"><h3>Current stage</h3><p>Android shell and initial input surface. Linux boot and desktop integration are not available yet.</p></article>
+<article class="card"><h3>Target device</h3><p>Redmi 9A · ARMv7 · 2 GB RAM · Android 10 · rootless operation.</p></article>
+<article class="card"><h3>Next milestone</h3><p>Verified PRoot binary, Debian ARMHF bootstrapper and a first working Linux shell.</p></article>
+</div></section>
+<footer>© <span id="year"></span> PocketLinux · Open development · <a href="https://github.com/buildwithbanerjee/Linux-launcher" style="color:var(--violet)">Source repository</a><br>Only install APKs published through the project's official GitHub Releases.</footer>
+</main>
+<script>
+document.getElementById('year').textContent=new Date().getFullYear();
+(async()=>{
+ const button=document.getElementById('download'),status=document.getElementById('releaseStatus');
+ try{
+  const response=await fetch('https://api.github.com/repos/buildwithbanerjee/Linux-launcher/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+  if(!response.ok) throw new Error(response.status===404?'No public release has been published yet.':'Release lookup failed.');
+  const release=await response.json();
+  const apk=(release.assets||[]).find(asset=>asset.name.toLowerCase().endsWith('.apk'));
+  if(!apk) throw new Error('Latest release has no APK asset yet.');
+  button.href=apk.browser_download_url;button.removeAttribute('aria-disabled');button.textContent='Download APK';
+  status.textContent=release.tag_name+' · '+new Date(release.published_at).toLocaleDateString()+' · '+(apk.size/1048576).toFixed(1)+' MB';
+ }catch(error){button.textContent='APK not published yet';status.textContent=error.message+' Follow the repository for build updates.';}
+})();
+</script>
+</body></html>
