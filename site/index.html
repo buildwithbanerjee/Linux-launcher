@@ -21,8 +21,8 @@ section{padding:38px 0}.section-title{font-size:25px;letter-spacing:-.03em}.grid
 <div class="eyebrow">A ROOTLESS LINUX WORKSTATION FOR ANDROID</div>
 <h1>Linux, in your<br><span>pocket.</span></h1>
 <p>A touch-first Linux desktop concept built for Android devices, beginning with 32-bit ARM phones like the Redmi 9A.</p>
-<div class="actions"><a id="download" class="btn primary" href="#" aria-disabled="true">Checking latest APK…</a><a class="btn" href="https://github.com/buildwithbanerjee/Linux-launcher">View source ↗</a></div>
-<div id="releaseStatus" class="status" aria-live="polite">Looking for the latest public build…</div>
+<div class="actions"><a id="download" class="btn primary" href="./downloads/PocketLinux-latest.apk">Download latest APK ↓</a><a class="btn" href="https://github.com/buildwithbanerjee/Linux-launcher">View source ↗</a></div>
+<div id="releaseStatus" class="status" aria-live="polite">Direct APK download · Android ARM build · latest successful deployment</div>
 <div class="device"><div class="screen"><div><strong>POCKETLINUX</strong><small>Linux desktop workspace</small></div></div><div class="bar"></div><div class="pad">TOUCHPAD • POINTER CONTROL</div></div>
 </header>
 <section><h2 class="section-title">A small computer, shaped around touch.</h2><div class="grid">
@@ -35,21 +35,19 @@ section{padding:38px 0}.section-title{font-size:25px;letter-spacing:-.03em}.grid
 <article class="card"><h3>Target device</h3><p>Redmi 9A · ARMv7 · 2 GB RAM · Android 10 · rootless operation.</p></article>
 <article class="card"><h3>Next milestone</h3><p>Verified PRoot binary, Debian ARMHF bootstrapper and a first working Linux shell.</p></article>
 </div></section>
-<footer>© <span id="year"></span> PocketLinux · Open development · <a href="https://github.com/buildwithbanerjee/Linux-launcher" style="color:var(--violet)">Source repository</a><br>Only install APKs published through the project's official GitHub Releases.</footer>
+<footer>© <span id="year"></span> PocketLinux · Open development · <a href="https://github.com/buildwithbanerjee/Linux-launcher" style="color:var(--violet)">Source repository</a><br>Development APK · Built by GitHub Actions · Check the SHA-256 file in downloads if you need to verify a build.</footer>
 </main>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
-(async()=>{
- const button=document.getElementById('download'),status=document.getElementById('releaseStatus');
- try{
-  const response=await fetch('https://api.github.com/repos/buildwithbanerjee/Linux-launcher/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
-  if(!response.ok) throw new Error(response.status===404?'No public release has been published yet.':'Release lookup failed.');
-  const release=await response.json();
-  const apk=(release.assets||[]).find(asset=>asset.name.toLowerCase().endsWith('.apk'));
-  if(!apk) throw new Error('Latest release has no APK asset yet.');
-  button.href=apk.browser_download_url;button.removeAttribute('aria-disabled');button.textContent='Download APK';
-  status.textContent=release.tag_name+' · '+new Date(release.published_at).toLocaleDateString()+' · '+(apk.size/1048576).toFixed(1)+' MB';
- }catch(error){button.textContent='APK not published yet';status.textContent=error.message+' Follow the repository for build updates.';}
-})();
+const apkUrl='./downloads/PocketLinux-latest.apk';
+fetch(apkUrl,{method:'HEAD',cache:'no-store'}).then(response=>{
+ const status=document.getElementById('releaseStatus');
+ if(response.ok){
+   const bytes=Number(response.headers.get('content-length')||0);
+   status.textContent='APK ready'+(bytes?' · '+(bytes/1048576).toFixed(1)+' MB':'')+' · Direct download, no ZIP extraction';
+ }else{
+   status.textContent='The next successful Pages build will publish the APK here.';
+ }
+}).catch(()=>{document.getElementById('releaseStatus').textContent='The download will be available after the Pages build completes.';});
 </script>
 </body></html>
