@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +53,7 @@ class MainActivity : AppCompatActivity() {
                         val sizeMb = imported.sizeBytes / (1024f * 1024f)
                         Toast.makeText(
                             this,
-                            "Imported ${imported.displayName} (%.1f MB). It is stored in PocketLinux.".format(sizeMb),
+                            "Imported \${imported.displayName} (%.1f MB). It is stored in PocketLinux.".format(sizeMb),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -78,8 +79,13 @@ class MainActivity : AppCompatActivity() {
         renderEngineState()
 
         binding.keyboardButton.setOnClickListener {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+            if (linuxEnvironment.isInstalled()) {
+                binding.commandInput.requestFocus()
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(binding.commandInput, InputMethodManager.SHOW_IMPLICIT)
+            } else {
+                Toast.makeText(this, "Install the Linux environment first.", Toast.LENGTH_SHORT).show()
+            }
         }
         binding.leftClickButton.setOnClickListener {
             binding.touchpad.emitButtonClick(MouseButton.LEFT)
@@ -90,7 +96,7 @@ class MainActivity : AppCompatActivity() {
         binding.escapeButton.setOnClickListener {
             Toast.makeText(
                 this,
-                "Escape key will be connected to the Linux desktop input bridge.",
+                "Escape will be connected to the Linux desktop input bridge.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -99,7 +105,13 @@ class MainActivity : AppCompatActivity() {
         }
         binding.storageButton.setOnClickListener { requestSharedStorageAccess() }
         binding.installLinuxButton.setOnClickListener { installLinuxEnvironment() }
-        binding.testLinuxButton.setOnClickListener { runLinuxShellTest() }
+        binding.runCommandButton.setOnClickListener { runLinuxCommand() }
+        binding.commandInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                runLinuxCommand()
+                true
+            } else false
+        }
     }
 
     private fun installLinuxEnvironment() {
@@ -124,36 +136,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun runLinuxShellTest() {
-        binding.testLinuxButton.isEnabled = false
-        binding.desktopStatus.text = "Starting the Linux shell…"
+    private fun runLinuxCommand() {
+        val command = binding.commandInput.text.toString().trim()
+        if (command.isBlank()) return
+        binding.runCommandButton.isEnabled = false
+        binding.commandInput.text.clear()
+        binding.terminalScroll.visibility = View.VISIBLE
+        binding.terminalOutput.append("\n$ $command\n")
+        binding.terminalScroll.post { binding.terminalScroll.fullScroll(View.FOCUS_DOWN) }
+
         backgroundExecutor.execute {
             try {
-                val sharedStorage = if (hasSharedStorageAccess()) Environment.getExternalStorageDirectory() else null
-                val result = LinuxCommandRunner(linuxEnvironment, sharedStorage).execute(
-                    "printf 'PocketLinux shell online\\n'; uname -m; cat /etc/alpine-release; id"
-                )
+                val sharedStorage = if (hasSharedStorageAccess()) {
+                    Environment.getExternalStorageDirectory()
+                } else null
+                val result = LinuxCommandRunner(linuxEnvironment, sharedStorage).execute(command)
                 runOnUiThread {
-                    binding.testLinuxButton.isEnabled = true
-                    binding.desktopStatus.text =
-                        if (result.output.isBlank()) "Linux exited with code ${result.exitCode}"
-                        else result.output + "\\nExit code: ${result.exitCode}"
+                    binding.runCommandButton.isEnabled = true
+                    if (result.output.isNotBlank()) binding.terminalOutput.append(result.output)
+                    binding.terminalOutput.append("[exit \${result.exitCode}]\n")
+                    binding.terminalScroll.post { binding.terminalScroll.fullScroll(View.FOCUS_DOWN) }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    binding.testLinuxButton.isEnabled = true
-                    binding.desktopStatus.text = error.message ?: "Could not start Linux shell."
+                    binding.runCommandButton.isEnabled = true
+                    binding.terminalOutput.append("\${error.message ?: "Command failed"}\n")
+                    binding.terminalScroll.post { binding.terminalScroll.fullScroll(View.FOCUS_DOWN) }
                 }
             }
         }
     }
 
-
     private fun hasSharedStorageAccess(): Boolean {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q) return false
         val readGranted = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
             PackageManager.PERMISSION_GRANTED
-        val writeGranted = Build.VERSION.SDK_INT > Build.VERSION_CODES.Q ||
-            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+        val writeGranted = checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
             PackageManager.PERMISSION_GRANTED
         return readGranted && writeGranted
     }
@@ -163,15 +181,16 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Linux can access Android storage at /mnt/shared.", Toast.LENGTH_LONG).show()
             return
         }
-        val permissions = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "Direct shared-storage mounting currently targets Android 10 and older.", Toast.LENGTH_LONG).show()
+            return
+        }
+        storagePermissionLauncher.launch(
             arrayOf(
                 Manifest.permission.READ_EXTERNAL_STORAGE,
                 Manifest.permission.WRITE_EXTERNAL_STORAGE
             )
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-        storagePermissionLauncher.launch(permissions)
+        )
     }
 
     private fun renderEngineState() {
@@ -179,12 +198,15 @@ class MainActivity : AppCompatActivity() {
         binding.engineStatus.text =
             if (installed) "ALPINE ARMHF • READY" else "ENGINE • NOT INSTALLED"
         binding.installLinuxButton.visibility = if (installed) View.GONE else View.VISIBLE
-        binding.testLinuxButton.visibility = if (installed) View.VISIBLE else View.GONE
+        binding.terminalControls.visibility = if (installed) View.VISIBLE else View.GONE
+        binding.terminalScroll.visibility = if (installed) View.VISIBLE else View.GONE
         binding.installLinuxButton.isEnabled = true
-        binding.testLinuxButton.isEnabled = true
+        binding.runCommandButton.isEnabled = true
         if (installed) {
-            binding.desktopStatus.text =
-                "Lightweight Linux environment installed.\\nRun the shell test to verify PRoot."
+            binding.desktopStatus.text = "Lightweight Linux environment installed."
+            if (binding.terminalOutput.text.isNullOrBlank()) {
+                binding.terminalOutput.text = "PocketLinux terminal ready.\nTry: uname -a"
+            }
         } else {
             binding.desktopStatus.text =
                 "PocketLinux is ready to install its ARMv7 Linux environment."
