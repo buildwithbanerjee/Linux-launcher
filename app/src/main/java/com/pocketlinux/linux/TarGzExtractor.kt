@@ -47,7 +47,7 @@ object TarGzExtractor {
                         applyMode(output, entry.mode)
                     }
                     entry.isSymbolicLink -> {
-                        if (output.exists() || output.isSymbolicLink()) output.delete()
+                        if (output.exists()) output.delete()
                         Os.symlink(entry.linkName, output.absolutePath)
                     }
                     entry.isLink -> {
