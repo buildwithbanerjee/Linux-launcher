@@ -48,7 +48,10 @@ jobs:
       - name: Upload website and APK
         uses: actions/upload-pages-artifact@v4
         with:
+          name: pocketlinux-pages-${{ github.run_id }}
           path: site
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pocketlinux-pages-${{ github.run_id }}
