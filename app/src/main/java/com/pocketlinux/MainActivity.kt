@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.pocketlinux.databinding.ActivityMainBinding
+import com.pocketlinux.linux.LinuxDesktopManager
 import com.pocketlinux.linux.LinuxBootstrapper
 import com.pocketlinux.linux.LinuxCommandRunner
 import com.pocketlinux.linux.LinuxEnvironment
@@ -23,6 +24,9 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var linuxEnvironment: LinuxEnvironment
+    private lateinit var desktopManager: LinuxDesktopManager
+    @Volatile private var desktopProcess: Process? = null
+    @Volatile private var desktopActive = false
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
 
     private val storagePermissionLauncher = registerForActivityResult(
@@ -81,7 +85,25 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         linuxEnvironment = LinuxEnvironment(this)
+        desktopManager = LinuxDesktopManager(linuxEnvironment)
         renderEngineState()
+        binding.touchpad.onPointerDelta = { dx, dy ->
+            if (desktopActive) binding.desktopCanvas.movePointer(dx, dy)
+        }
+        binding.touchpad.onButton = { button, pressed ->
+            if (desktopActive) binding.desktopCanvas.click(
+                when (button) { MouseButton.LEFT -> 1; MouseButton.MIDDLE -> 2; MouseButton.RIGHT -> 3 },
+                pressed
+            )
+        }
+        binding.desktopCanvas.onConnectionState = { connected, message ->
+            binding.desktopStatus.text = message
+            if (!connected) {
+                desktopActive = false
+                binding.desktopCanvas.visibility = View.GONE
+                binding.terminalScroll.visibility = View.VISIBLE
+            }
+        }
 
         binding.keyboardButton.setOnClickListener {
             if (linuxEnvironment.isInstalled()) {
@@ -110,6 +132,8 @@ class MainActivity : AppCompatActivity() {
         }
         binding.storageButton.setOnClickListener { requestSharedStorageAccess() }
         binding.installLinuxButton.setOnClickListener { installLinuxEnvironment() }
+        binding.installDesktopButton.setOnClickListener { installDesktopComponents() }
+        binding.startDesktopButton.setOnClickListener { startLinuxDesktop() }
         binding.runCommandButton.setOnClickListener { runLinuxCommand() }
         binding.commandInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -136,6 +160,56 @@ class MainActivity : AppCompatActivity() {
                     binding.installLinuxButton.isEnabled = true
                     binding.desktopStatus.text = error.message ?: "Linux installation failed."
                     Toast.makeText(this, "Linux installation failed.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun installDesktopComponents() {
+        binding.installDesktopButton.isEnabled = false
+        binding.desktopStatus.text = "Installing Openbox, Xvfb and VNC desktop…"
+        backgroundExecutor.execute {
+            try {
+                desktopManager.install { message ->
+                    runOnUiThread { binding.desktopStatus.text = message }
+                }
+                runOnUiThread {
+                    renderEngineState()
+                    Toast.makeText(this, "Lightweight desktop installed.", Toast.LENGTH_LONG).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    binding.installDesktopButton.isEnabled = true
+                    binding.desktopStatus.text = error.message ?: "Desktop installation failed."
+                    Toast.makeText(this, "Desktop setup failed.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun startLinuxDesktop() {
+        binding.startDesktopButton.isEnabled = false
+        binding.desktopStatus.text = "Starting Linux graphical session…"
+        backgroundExecutor.execute {
+            try {
+                desktopProcess?.let { if (it.isAlive) it.destroy() }
+                desktopProcess = desktopManager.start()
+                Thread.sleep(2500)
+                val process = desktopProcess
+                if (process == null || !process.isAlive) {
+                    throw IllegalStateException("Linux desktop server stopped during startup.")
+                }
+                runOnUiThread {
+                    desktopActive = true
+                    binding.terminalScroll.visibility = View.GONE
+                    binding.desktopCanvas.visibility = View.VISIBLE
+                    binding.desktopCanvas.connect()
+                    binding.startDesktopButton.isEnabled = true
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    binding.startDesktopButton.isEnabled = true
+                    binding.desktopStatus.text = error.message ?: "Could not start Linux desktop."
                 }
             }
         }
@@ -203,8 +277,11 @@ class MainActivity : AppCompatActivity() {
         binding.engineStatus.text =
             if (installed) "ALPINE ARMHF • READY" else "ENGINE • NOT INSTALLED"
         binding.installLinuxButton.visibility = if (installed) View.GONE else View.VISIBLE
+        val desktopInstalled = installed && desktopManager.isInstalled()
+        binding.installDesktopButton.visibility = if (installed && !desktopInstalled) View.VISIBLE else View.GONE
+        binding.startDesktopButton.visibility = if (desktopInstalled) View.VISIBLE else View.GONE
         binding.terminalControls.visibility = if (installed) View.VISIBLE else View.GONE
-        binding.terminalScroll.visibility = if (installed) View.VISIBLE else View.GONE
+        binding.terminalScroll.visibility = if (installed && !desktopActive) View.VISIBLE else View.GONE
         binding.installLinuxButton.isEnabled = true
         binding.runCommandButton.isEnabled = true
         if (installed) {
@@ -219,6 +296,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        binding.desktopCanvas.disconnect()
+        desktopProcess?.let { if (it.isAlive) it.destroy() }
         backgroundExecutor.shutdownNow()
         super.onDestroy()
     }
