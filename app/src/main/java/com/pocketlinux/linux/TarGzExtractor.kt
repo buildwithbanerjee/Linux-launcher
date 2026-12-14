@@ -9,8 +9,11 @@ import java.io.IOException
 import java.util.zip.GZIPInputStream
 
 /**
- * Extracts trusted, checksum-verified tar.gz root filesystems without invoking
- * a shell or depending on Termux. Rejects absolute paths and parent traversal.
+ * Extracts a verified Linux rootfs into app-private storage.
+ *
+ * Absolute symlink targets in a root filesystem must be translated to
+ * root-relative links on Android. Otherwise /bin/sh -> /bin/busybox resolves
+ * against Android's real /bin instead of the extracted Linux root.
  */
 object TarGzExtractor {
     private const val MAX_ENTRIES = 100_000
@@ -24,8 +27,10 @@ object TarGzExtractor {
         if (!destination.exists() && !destination.mkdirs()) {
             throw IOException("Could not create extraction directory")
         }
+        val root = destination.canonicalFile
         var entries = 0
         var expandedBytes = 0L
+
         TarArchiveInputStream(
             GZIPInputStream(BufferedInputStream(FileInputStream(archive)))
         ).use { tar ->
@@ -36,7 +41,8 @@ object TarGzExtractor {
 
                 val relative = safeRelativePath(entry.name)
                 if (relative.isEmpty()) continue
-                val output = File(destination, relative)
+                val output = File(root, relative)
+                ensureInsideRoot(root, output)
                 ensureParent(output.parentFile)
 
                 when {
@@ -47,13 +53,18 @@ object TarGzExtractor {
                         applyMode(output, entry.mode)
                     }
                     entry.isSymbolicLink -> {
-                        if (output.exists()) output.delete()
-                        Os.symlink(entry.linkName, output.absolutePath)
+                        removeExistingPath(output)
+                        val target = normalizeSymlinkTarget(root, output, entry.linkName)
+                        Os.symlink(target, output.absolutePath)
                     }
                     entry.isLink -> {
-                        val linkTarget = File(destination, safeRelativePath(entry.linkName))
-                        if (!linkTarget.exists()) throw IOException("Missing hard-link target: ${entry.linkName}")
-                        if (output.exists()) output.delete()
+                        val linkRelative = safeRelativePath(entry.linkName)
+                        val linkTarget = File(root, linkRelative)
+                        ensureInsideRoot(root, linkTarget)
+                        if (!linkTarget.exists()) {
+                            throw IOException("Missing hard-link target: ${entry.linkName}")
+                        }
+                        removeExistingPath(output)
                         Os.link(linkTarget.absolutePath, output.absolutePath)
                     }
                     entry.isFile -> {
@@ -66,8 +77,8 @@ object TarGzExtractor {
                         applyMode(output, entry.mode)
                     }
                     else -> {
-                        // Device nodes, sockets and FIFOs are not needed in an
-                        // unprivileged Android userspace and are intentionally skipped.
+                        // Device nodes, sockets and FIFOs are intentionally omitted:
+                        // Android does not allow an unprivileged app to create them.
                     }
                 }
                 if (entries % 200 == 0) onProgress("Extracted $entries files…")
@@ -76,16 +87,58 @@ object TarGzExtractor {
     }
 
     private fun safeRelativePath(raw: String): String {
-        val normalized = raw.replace('\\', '/').removePrefix("./")
+        val normalized = raw.replace('\\', '/')
         if (normalized.startsWith("/") || normalized.split('/').any { it == ".." }) {
             throw IOException("Unsafe archive path: $raw")
         }
-        return normalized.trimEnd('/')
+        return normalized.split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
+    }
+
+    private fun normalizeSymlinkTarget(root: File, link: File, rawTarget: String): String {
+        if (rawTarget.isBlank()) throw IOException("Empty symbolic link target")
+        val target = rawTarget.replace('\\', '/')
+        if (!target.startsWith("/")) return target
+
+        // Interpret an absolute target as absolute inside the Linux root, then
+        // rewrite it relative to the link's parent for the Android host FS.
+        val targetRelative = safeRelativePath(target.removePrefix("/"))
+        val resolvedTarget = File(root, targetRelative).canonicalFile
+        ensureInsideRoot(root, resolvedTarget)
+        val parentParts = link.parentFile!!.canonicalFile.toRelativeString(root)
+            .split(File.separatorChar).filter { it.isNotEmpty() && it != "." }
+        val targetParts = resolvedTarget.toRelativeString(root)
+            .split(File.separatorChar).filter { it.isNotEmpty() && it != "." }
+
+        var common = 0
+        while (common < parentParts.size && common < targetParts.size &&
+            parentParts[common] == targetParts[common]
+        ) common++
+
+        return (List(parentParts.size - common) { ".." } +
+            targetParts.drop(common)).joinToString("/").ifEmpty { "." }
+    }
+
+    private fun ensureInsideRoot(root: File, candidate: File) {
+        val rootPath = root.canonicalPath + File.separator
+        val candidatePath = candidate.canonicalPath
+        if (candidatePath != root.canonicalPath && !candidatePath.startsWith(rootPath)) {
+            throw IOException("Archive path escapes the Linux root: ${candidate.path}")
+        }
+    }
+
+    private fun removeExistingPath(file: File) {
+        try {
+            Os.unlink(file.absolutePath)
+        } catch (_: Exception) {
+            if (file.exists() && !file.delete()) {
+                throw IOException("Could not replace existing path: ${file.path}")
+            }
+        }
     }
 
     private fun ensureParent(parent: File?) {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw IOException("Could not create extraction parent")
+            throw IOException("Could not create extraction parent: ${parent.path}")
         }
     }
 
