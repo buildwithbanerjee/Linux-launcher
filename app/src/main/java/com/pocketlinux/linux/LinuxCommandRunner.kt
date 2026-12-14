@@ -33,7 +33,6 @@ class LinuxCommandRunner(
             "-b", "/sys",
             "-b", environment.sharedDirectory.absolutePath + ":/mnt/pocketlinux",
             "-b", environment.temporaryDirectory.absolutePath + ":/tmp",
-            "-b", environment.apkCacheDirectory.absolutePath + ":/mnt/pocketlinux-apk-cache",
             "-w", "/root",
             "/bin/sh", "-c", "/bin/busybox --install -s /bin >/dev/null 2>&1 || true; " + command
         )
