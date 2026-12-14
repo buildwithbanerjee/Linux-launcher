@@ -1,7 +1,11 @@
 package com.pocketlinux
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -19,6 +23,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var linuxEnvironment: LinuxEnvironment
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
+
+    private val storagePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (hasSharedStorageAccess()) {
+            Toast.makeText(this, "Shared storage is available inside Linux at /mnt/shared.", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "Storage permission was not granted.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val packagePicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -83,6 +97,7 @@ class MainActivity : AppCompatActivity() {
         binding.filesButton.setOnClickListener {
             packagePicker.launch(DocumentPickerContract.createOpenPackageIntent())
         }
+        binding.storageButton.setOnClickListener { requestSharedStorageAccess() }
         binding.installLinuxButton.setOnClickListener { installLinuxEnvironment() }
         binding.testLinuxButton.setOnClickListener { runLinuxShellTest() }
     }
@@ -114,7 +129,8 @@ class MainActivity : AppCompatActivity() {
         binding.desktopStatus.text = "Starting the Linux shell…"
         backgroundExecutor.execute {
             try {
-                val result = LinuxCommandRunner(linuxEnvironment).execute(
+                val sharedStorage = if (hasSharedStorageAccess()) Environment.getExternalStorageDirectory() else null
+                val result = LinuxCommandRunner(linuxEnvironment, sharedStorage).execute(
                     "printf 'PocketLinux shell online\\n'; uname -m; cat /etc/alpine-release; id"
                 )
                 runOnUiThread {
@@ -130,6 +146,32 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+
+    private fun hasSharedStorageAccess(): Boolean {
+        val readGranted = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        val writeGranted = Build.VERSION.SDK_INT > Build.VERSION_CODES.Q ||
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        return readGranted && writeGranted
+    }
+
+    private fun requestSharedStorageAccess() {
+        if (hasSharedStorageAccess()) {
+            Toast.makeText(this, "Linux can access Android storage at /mnt/shared.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val permissions = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) {
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        storagePermissionLauncher.launch(permissions)
     }
 
     private fun renderEngineState() {
