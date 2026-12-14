@@ -4,10 +4,10 @@ import android.os.StatFs
 import java.io.File
 import java.io.IOException
 
-/** Installs and runs the lightweight Openbox desktop inside the ARMHF rootfs. */
+/** Starts the CI-prepared Openbox desktop inside the ARMHF rootfs. */
 class LinuxDesktopManager(private val environment: LinuxEnvironment) {
     companion object {
-        private const val MIN_DESKTOP_FREE_BYTES = 220L * 1024L * 1024L
+        private const val MIN_DESKTOP_FREE_BYTES = 80L * 1024L * 1024L
         const val DISPLAY_WIDTH = 800
         const val DISPLAY_HEIGHT = 600
         const val VNC_PORT = 5900
@@ -17,44 +17,24 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
         if (!environment.isInstalled()) throw IOException("Install the Linux environment first.")
         val free = StatFs(environment.baseDirectory.absolutePath).availableBytes
         if (free < MIN_DESKTOP_FREE_BYTES) {
-            throw IOException("The desktop needs at least 220 MB of free internal storage.")
+            throw IOException("The desktop needs at least 80 MB of free internal storage.")
+        }
+        if (!environment.isDesktopRootfs()) {
+            throw IOException("The prepared desktop image is missing. Reinstall the Linux environment.")
         }
 
-        environment.temporaryDirectory.mkdirs()
-        onProgress("Preparing writable Linux temporary and package-cache directories…")
-
-        val runner = LinuxCommandRunner(environment)
-        onProgress("Refreshing Alpine package indexes…")
-        val result = runner.execute(
-            // Alpine minirootfs can lack the CA bundle and OpenSSL certificate
-            // lookup path. Bootstrap signed APK packages over HTTP first, then
-            // restore HTTPS after installing the trusted CA bundle.
-            "printf 'http://dl-cdn.alpinelinux.org/alpine/v3.25/main\\n" +
-                "http://dl-cdn.alpinelinux.org/alpine/v3.25/community\\n' > /etc/apk/repositories && " +
-                "apk update && " +
-                "apk add --no-cache ca-certificates ca-certificates-bundle && " +
-                "/bin/busybox mkdir -p /usr/lib/ssl && " +
-                "/bin/busybox ln -sfn /etc/ssl/certs /usr/lib/ssl/certs && " +
-                "(update-ca-certificates >/dev/null 2>&1 || true) && " +
-                "printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\\n" +
-                "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\\n' > /etc/apk/repositories && " +
-                "apk update && " +
-                "apk add --no-cache openbox xvfb x11vnc xterm bash curl"
+        onProgress("Checking preinstalled Openbox desktop components…")
+        val marker = File(environment.baseDirectory, "DESKTOP_INSTALLED")
+        marker.writeText("openbox+xvfb+x11vnc+xterm\n")
+        onProgress("Desktop components are ready. No on-device package installation required.")
+        return LinuxCommandResult(
+            "PocketLinux desktop image verified.\nOpenbox, Xvfb, x11vnc and xterm are preinstalled.\n",
+            0
         )
-        if (result.exitCode != 0) {
-            throw IOException(
-                "Desktop components could not be installed. " +
-                    result.output.takeLast(1800)
-            )
-        }
-        File(environment.baseDirectory, "DESKTOP_INSTALLED").writeText(
-            "openbox+xvfb+x11vnc+xterm+bash+curl\n"
-        )
-        onProgress("Openbox desktop components installed.")
-        return result
     }
 
     fun isInstalled(): Boolean =
+        environment.isDesktopRootfs() &&
         File(environment.baseDirectory, "DESKTOP_INSTALLED").isFile
 
     /** Keeps the PRoot parent alive while Xvfb, Openbox and x11vnc run. */
