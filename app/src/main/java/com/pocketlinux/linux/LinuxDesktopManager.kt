@@ -21,17 +21,16 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
         }
 
         environment.temporaryDirectory.mkdirs()
-        environment.apkCacheDirectory.mkdirs()
         onProgress("Preparing writable Linux temporary and package-cache directories…")
 
         val runner = LinuxCommandRunner(environment)
         onProgress("Refreshing Alpine package indexes…")
         val result = runner.execute(
-            "(/bin/busybox mkdir -p /tmp /mnt/pocketlinux-apk-cache) && " +
+            "(/bin/busybox mkdir -p /tmp /var/cache/apk) && " +
                 "printf 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main\n" +
                 "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\n' > /etc/apk/repositories && " +
-                "apk --cache-dir /mnt/pocketlinux-apk-cache update && " +
-                "apk --cache-dir /mnt/pocketlinux-apk-cache add --no-cache " +
+                "apk update && " +
+                "apk add --no-cache " +
                 "openbox xvfb x11vnc xterm bash curl"
         )
         if (result.exitCode != 0) {
@@ -60,7 +59,6 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
             "-b", "/dev", "-b", "/proc", "-b", "/sys",
             "-b", environment.sharedDirectory.absolutePath + ":/mnt/pocketlinux",
             "-b", environment.temporaryDirectory.absolutePath + ":/tmp",
-            "-b", environment.apkCacheDirectory.absolutePath + ":/mnt/pocketlinux-apk-cache",
             "-w", "/root",
             "/bin/sh", "-c",
             "/bin/busybox --install -s /bin >/dev/null 2>&1 || true; " +
