@@ -11,7 +11,8 @@ import java.io.IOException
 data class ImportedLinuxPackage(
     val file: File,
     val displayName: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val compatibility: PackageCompatibility?
 )
 
 /**
@@ -67,10 +68,13 @@ class PackageImporter(
             if (expectedSize > 0 && copied != expectedSize) {
                 throw IOException("The imported file size did not match the source")
             }
+            val compatibility = if (extension == "appimage") {
+                LinuxPackageInspector.inspect(temporary)
+            } else null
             if (!temporary.renameTo(destination)) {
                 throw IOException("Could not finalize imported package")
             }
-            return ImportedLinuxPackage(destination, displayName, copied)
+            return ImportedLinuxPackage(destination, displayName, copied, compatibility)
         } catch (error: Exception) {
             temporary.delete()
             throw error
