@@ -51,11 +51,16 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         binding.filesButton.isEnabled = true
                         val sizeMb = imported.sizeBytes / (1024f * 1024f)
-                        Toast.makeText(
-                            this,
-                            "Imported ${imported.displayName} (%.1f MB). It is stored in PocketLinux.".format(sizeMb),
-                            Toast.LENGTH_LONG
-                        ).show()
+                        val compatibility = imported.compatibility
+                        val message = buildString {
+                            append("Imported ${imported.displayName} (%.1f MB).".format(sizeMb))
+                            append("\\nStored in PocketLinux.")
+                            if (compatibility != null) {
+                                append("\\nArchitecture: ${compatibility.architecture ?: "unknown"}.")
+                                append("\\n${compatibility.explanation}")
+                            }
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                     }
                 } catch (error: Exception) {
                     runOnUiThread {
