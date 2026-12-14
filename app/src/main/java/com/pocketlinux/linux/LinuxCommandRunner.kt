@@ -19,6 +19,10 @@ class LinuxCommandRunner(
         if (!environment.isInstalled()) {
             throw IOException("Install the Linux environment before running commands.")
         }
+
+        // These app-private directories must be visible at Linux paths. Passing the
+        // Android /data/... TMPDIR into the guest without a bind mount makes tools
+        // such as apk fail when creating temporary files.
         val args = mutableListOf(
             environment.prootExecutable.absolutePath,
             "-0",
@@ -28,6 +32,8 @@ class LinuxCommandRunner(
             "-b", "/proc",
             "-b", "/sys",
             "-b", environment.sharedDirectory.absolutePath + ":/mnt/pocketlinux",
+            "-b", environment.temporaryDirectory.absolutePath + ":/tmp",
+            "-b", environment.apkCacheDirectory.absolutePath + ":/mnt/pocketlinux-apk-cache",
             "-w", "/root",
             "/bin/sh", "-c", command
         )
@@ -39,7 +45,7 @@ class LinuxCommandRunner(
             .redirectErrorStream(true)
             .apply {
                 environment()["PROOT_TMP_DIR"] = environment.temporaryDirectory.absolutePath
-                environment()["TMPDIR"] = environment.temporaryDirectory.absolutePath
+                environment()["TMPDIR"] = "/tmp"
                 environment()["HOME"] = "/root"
                 environment()["USER"] = "root"
                 environment()["TERM"] = "xterm-256color"
