@@ -19,10 +19,28 @@
             <Button android:id="@+id/installLinuxButton" android:layout_width="match_parent"
                 android:layout_height="48dp" android:layout_marginTop="22dp"
                 android:text="INSTALL LINUX ENVIRONMENT" android:textSize="12sp" />
-            <Button android:id="@+id/testLinuxButton" android:layout_width="match_parent"
-                android:layout_height="48dp" android:layout_marginTop="8dp"
-                android:text="RUN LINUX SHELL TEST" android:textSize="12sp"
-                android:visibility="gone" />
+            <LinearLayout android:id="@+id/terminalControls" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:orientation="horizontal" android:visibility="gone">
+                <EditText android:id="@+id/commandInput" android:layout_width="0dp"
+                    android:layout_height="48dp" android:layout_weight="1"
+                    android:hint="Enter Linux command" android:singleLine="true"
+                    android:imeOptions="actionDone" android:textColor="#FFFFFF"
+                    android:textColorHint="#8993AD" android:background="#202536"
+                    android:paddingHorizontal="12dp" android:textSize="13sp" />
+                <Button android:id="@+id/runCommandButton" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:layout_marginStart="6dp"
+                    android:text="RUN" android:textSize="11sp" />
+            </LinearLayout>
+            <ScrollView android:id="@+id/terminalScroll" android:layout_width="match_parent"
+                android:layout_height="0dp" android:layout_weight="1"
+                android:layout_marginTop="10dp" android:background="#080B12"
+                android:padding="10dp" android:visibility="gone">
+                <TextView android:id="@+id/terminalOutput" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textColor="#B9F6CA"
+                    android:textSize="12sp" android:fontFamily="monospace"
+                    android:text="PocketLinux terminal ready." />
+            </ScrollView>
         </LinearLayout>
     </FrameLayout>
     <LinearLayout android:id="@+id/utilityBar" android:layout_width="match_parent"
