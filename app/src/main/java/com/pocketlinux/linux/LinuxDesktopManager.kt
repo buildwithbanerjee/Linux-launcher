@@ -40,6 +40,7 @@ class LinuxDesktopManager(private val environment: LinuxEnvironment) {
                 "https://dl-cdn.alpinelinux.org/alpine/v3.25/community\\n' > /etc/apk/repositories && " +
                 "apk update && " +
                 "apk add --no-cache openbox xvfb x11vnc xterm bash curl"
+        )
         if (result.exitCode != 0) {
             throw IOException(
                 "Desktop components could not be installed. " +
