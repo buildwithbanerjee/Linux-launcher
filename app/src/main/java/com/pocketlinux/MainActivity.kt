@@ -87,9 +87,9 @@ class MainActivity : AppCompatActivity() {
         binding.engineStatus.text =
             if (installed) "ENGINE • ROOTFS FOUND" else "ENGINE • NOT INSTALLED"
         binding.desktopStatus.text = if (installed) {
-            "Linux root filesystem detected.\\nDesktop integration is next."
+            "Linux root filesystem detected.\nDesktop integration is next."
         } else {
-            "Desktop surface ready\\nLinux engine is not installed yet."
+            "Desktop surface ready\nLinux engine is not installed yet."
         }
     }
 
