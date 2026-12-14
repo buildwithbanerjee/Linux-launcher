@@ -1,0 +1,66 @@
+name: Build PocketLinux ARMHF desktop image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rootfs.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: pocketlinux-armhf-runtime
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-rootfs:
+    name: Build and publish preinstalled ARMHF desktop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable ARM emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Create Alpine ARMHF desktop container
+        run: |
+          docker run --platform linux/arm/v7 --name pocketlinux-rootfs alpine:3.25 sh -euxc '
+            apk add --no-cache openbox xvfb x11vnc xterm bash curl
+            mkdir -p /etc
+            printf "PocketLinux ARMHF desktop image\\nAlpine 3.25\\nOpenbox + Xvfb + x11vnc + xterm\\n" > /etc/pocketlinux-desktop
+            rm -rf /var/cache/apk/*
+            test -x /bin/sh
+            test -x /bin/busybox
+            test -x /usr/bin/openbox
+            test -x /usr/bin/Xvfb
+            test -x /usr/bin/x11vnc
+            test -x /usr/bin/xterm
+            apk info -e openbox
+            apk info -e xvfb
+            apk info -e x11vnc
+            apk info -e xterm
+          '
+
+      - name: Export and compress root filesystem
+        run: |
+          docker export pocketlinux-rootfs | gzip -1 > pocketlinux-rootfs-armhf.tar.gz
+          test -s pocketlinux-rootfs-armhf.tar.gz
+          test "$(stat -c%s pocketlinux-rootfs-armhf.tar.gz)" -lt 268435456
+          sha256sum pocketlinux-rootfs-armhf.tar.gz > pocketlinux-rootfs-armhf.tar.gz.sha256
+          ls -lh pocketlinux-rootfs-armhf.tar.gz pocketlinux-rootfs-armhf.tar.gz.sha256
+
+      - name: Publish rolling runtime release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pocketlinux-runtime
+          name: PocketLinux ARMHF Runtime
+          target_commitish: main
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            pocketlinux-rootfs-armhf.tar.gz
+            pocketlinux-rootfs-armhf.tar.gz.sha256
